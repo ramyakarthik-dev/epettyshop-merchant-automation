@@ -1,0 +1,52 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Workflow {
+  id             String      @id @default(uuid())
+  tenantId       String
+  name           String
+  triggerEvent   String
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  steps          Step[]
+  executions     Execution[]
+}
+
+model Step {
+  id          String   @id @default(uuid())
+  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflowId  String
+  name        String
+  stepType    String   // action, approval, notification
+  metadata    String   // JSON stringified configuration
+  rules       Rule[]
+}
+
+model Rule {
+  id          String   @id @default(uuid())
+  step        Step     @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  stepId      String
+  condition   String   // e.g. "data.order_details.total_amount > 500"
+  nextStepId  String?  // UUID of the next step, null ends workflow
+  priority    Int
+}
+
+model Execution {
+  id          String   @id @default(uuid())
+  workflow    Workflow @relation(fields: [workflowId], references: [id])
+  workflowId  String
+  status      String   // pending, in_progress, completed, failed
+  logs        String   // JSON stringified array of evaluation results
+  payload     String   // The incoming JSON payload
+  createdAt   DateTime @default(now())
+}
